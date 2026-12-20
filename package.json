@@ -1,0 +1,17 @@
+{
+  "name": "red-railtime",
+  "version": "1.4.0",
+  "description": "RED RailTime – Zeiterfassung, 12.753 Ril-100-Betriebsstellen, Ad-hoc- & Lexware-Abrechnung, Hintergrund-GPS & Google ML Kit Scanner (Android APK)",
+  "private": true,
+  "scripts": {
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.0",
+    "@capacitor/android": "^6.1.0",
+    "@capacitor-community/background-geolocation": "^1.2.21"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.0"
+  }
+}

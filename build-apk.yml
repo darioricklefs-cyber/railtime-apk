@@ -1,0 +1,86 @@
+name: Build RED RailTime Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Java 17 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Abhängigkeiten installieren & Android-Projekt erzeugen
+        run: |
+          npm install --legacy-peer-deps
+          npx cap add android
+          npx cap sync android
+
+      - name: AndroidManifest.xml um Hintergrund-GPS, Benachrichtigung & Kamera erweitern
+        run: |
+          python3 - << 'EOF'
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r", encoding="utf-8") as f:
+              xml = f.read()
+
+          entries = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+              '<uses-permission android:name="android.permission.CAMERA" />',
+              '<uses-feature android:name="android.hardware.location.gps" android:required="false" />'
+          ]
+
+          to_add = [e for e in entries if e not in xml]
+          if to_add:
+              block = "\n    " + "\n    ".join(to_add) + "\n"
+              xml = xml.replace("<application", block + "    <application", 1)
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(xml)
+          EOF
+
+      - name: Originalen Google ML Kit Document Scanner (Google-Drive-Engine) einbinden
+        run: |
+          cp native-android/GoogleDocScannerPlugin.java android/app/src/main/java/de/ricklefs/railtime/GoogleDocScannerPlugin.java
+          cp native-android/MainActivity.java android/app/src/main/java/de/ricklefs/railtime/MainActivity.java
+          python3 - << 'EOF'
+          gradle_path = "android/app/build.gradle"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              g = f.read()
+          dep = "    implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1'"
+          if "play-services-mlkit-document-scanner" not in g:
+              g = g.replace("dependencies {", "dependencies {\n" + dep, 1)
+          with open(gradle_path, "w", encoding="utf-8") as f:
+              f.write(g)
+          EOF
+
+      - name: Debug-APK kompilieren (direkt installierbar)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Fertige RED-RailTime.apk als Download bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: RED-RailTime-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
